@@ -8,6 +8,15 @@
     const sum = await LT.get(api + "/summary");
     document.getElementById("summary-box").textContent = JSON.stringify(sum, null, 2);
   }
+  async function badges() {
+    const out = await LT.get("/api/gate/hides_board");
+    const el = document.getElementById("badge-box");
+    if (!el) return;
+    el.innerHTML = (out.items || []).map((i) =>
+      `<div class="chip ${i.complete_badge ? "ok" : "red"}">${i.hide_lot} · ${i.drum_no || "未配对"} · ${i.complete_badge ? "完工" : "禁完工"}</div>` +
+      ((i.holes || []).length ? `<ul class="holes-list">${i.holes.map((h) => `<li>${h}</li>`).join("")}</ul>` : "")
+    ).join("");
+  }
   function bind() {
     LT.wireChrome();
     document.getElementById("btn-refresh").onclick = () => refresh().catch((e) => LT.flash(e, true));
@@ -35,7 +44,7 @@
   function start() {
     bind();
     setTimeout(async () => {
-      try { await LT.boot(title); await refresh(); }
+      try { await LT.boot(title); await refresh(); await badges(); }
       catch (e) { LT.flash(e, true); }
     }, 50);
   }

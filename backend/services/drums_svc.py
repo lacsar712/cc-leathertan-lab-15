@@ -255,3 +255,13 @@ def leathertan_check_25() -> str:
 
 def leathertan_bundle() -> list[str]:
     return [fn() for fn in [leathertan_check_01, leathertan_check_02, leathertan_check_03, leathertan_check_04, leathertan_check_05, leathertan_check_06, leathertan_check_07, leathertan_check_08, leathertan_check_09, leathertan_check_10, leathertan_check_11, leathertan_check_12, leathertan_check_13, leathertan_check_14, leathertan_check_15, leathertan_check_16, leathertan_check_17, leathertan_check_18, leathertan_check_19, leathertan_check_20, leathertan_check_21, leathertan_check_22, leathertan_check_23, leathertan_check_24, leathertan_check_25]]
+
+
+def ledger_view(drum_no: str) -> dict:
+    """本席三账册页：只把本席焦点账当主角，但判定同源 ledger3。"""
+    from services.ledger3 import ledger_report
+    focus = {'drums': 'chrome', 'neuts': 'penetration', 'dries': 'moisture'}['drums']
+    report = ledger_report(drum_no)
+    report['focus'] = focus
+    report['slug'] = 'drums'
+    return report

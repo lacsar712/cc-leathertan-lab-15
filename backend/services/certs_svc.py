@@ -32,6 +32,13 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
         raise ValueError("grade不能为空")
     if data.get("status") in (None, ""):
         raise ValueError("status不能为空")
+    # 三账不齐禁出厂签：直接写「已签发」即单工序绿灯冒充三账轨。
+    if str(data["status"]) in {"已签发", "正式", "已封"}:
+        from services.ledger3 import ledger_report
+        report = ledger_report(str(data["drum_no"]))
+        if not report["green"]:
+            raise ValueError("三账不齐禁出厂签：" + "；".join(report["holes"]))
+        raise ValueError("正式证码只能由放证口 /api/certs/issue 分配，禁单工序绿灯冒充三账轨")
     data["grade"] = float(data["grade"])
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()
@@ -53,6 +60,95 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     return item
 
 
+def release(drum_no: str, grade, cert_no: str = "", actor: str = "") -> dict[str, Any]:
+    """放证口（工程形态甲）：任一有洞 → 同事务回撤，证码不涨。
+
+    读三账 → 若齐套，单事务内再次复核、分配证码并落证；复核失败或
+    另一放行员已先行落证 → 整笔回滚，洞项进只读归档匣。
+    """
+    drum_no = str(drum_no or "").strip()
+    if not drum_no:
+        raise ValueError("drum_no不能为空")
+    try:
+        grade_val = float(grade)
+    except (TypeError, ValueError):
+        raise ValueError("grade不能为空")
+
+    # 先读一次，把洞项明确下来（归档与错误文案都用它）。
+    # 真正的门闩在下面的 BEGIN IMMEDIATE 事务内复核。
+    conn = connect()
+    conn.isolation_level = None
+    try:
+        # 争用：写锁串行化双放行员；不靠先查后写。
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            from services.ledger3 import cert_code_for, ledger_report as recheck
+            existing = cert_code_for(drum_no, conn)
+            if existing:
+                raise _Conflict("同皮卷已放证：" + existing)
+            report = recheck(drum_no, conn)
+            if not report["green"]:
+                raise _Holed(report["holes"])
+            row = conn.execute("SELECT next_code FROM cert_code_seq WHERE id=1").fetchone()
+            next_code = int(row["next_code"])
+            code = f"LT15-CERT-{next_code:04d}"
+            conn.execute("UPDATE cert_code_seq SET next_code=? WHERE id=1", (next_code + 1,))
+            cols = ['cert_no', 'drum_no', 'grade', 'status', 'note', 'actor', 'created_at', 'updated_at', 'cert_code']
+            data = {
+                "cert_no": cert_no or code,
+                "drum_no": drum_no,
+                "grade": grade_val,
+                "status": "已签发",
+                "note": "三账齐套放证",
+                "actor": actor or "system",
+                "created_at": now_iso(),
+                "updated_at": now_iso(),
+                "cert_code": code,
+            }
+            cur = conn.execute(
+                "INSERT INTO tan_cert (" + ", ".join(cols) + ") VALUES (" + ", ".join("?" for _ in cols) + ")",
+                [data[c] for c in cols],
+            )
+            item_id = int(cur.lastrowid)
+            conn.execute("COMMIT")
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+    finally:
+        conn.close()
+
+    item = get_item(item_id)
+    if not item:
+        raise ValueError("写入后读取失败")
+    audit("tan_cert", item_id, "issue", f"三账齐套放证 {item['cert_code']}", actor)
+    return item
+
+
+class _Holed(Exception):
+    def __init__(self, holes: list[str]):
+        self.holes = list(holes)
+        super().__init__("三账有洞：" + "；".join(self.holes))
+
+
+class _Conflict(Exception):
+    pass
+
+
+def archive_holed(drum_no: str, grade, holes: list[str], actor: str) -> dict[str, Any]:
+    """有洞放证归档：只读、永不外发。"""
+    ts = now_iso()
+    with connect() as conn:
+        cur = conn.execute(
+            "INSERT INTO cert_issue_archive(drum_no, cert_no, grade, holes, readonly, external_release, actor, created_at) "
+            "VALUES (?,?,?,?,?,?,?,?)",
+            (drum_no, "", grade, "；".join(holes), 1, 0, actor or "system", ts),
+        )
+        conn.commit()
+        row_id = int(cur.lastrowid)
+    audit("cert_issue_archive", row_id, "archive_holes", "有洞放证归档", actor or "system")
+    return {"id": row_id, "holes": "；".join(holes), "readonly": True, "external_release": False}
+
+
 def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
     if not status:
         raise ValueError("状态不能为空")
@@ -61,6 +157,12 @@ def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
     old = get_item(item_id)
     if not old:
         raise ValueError("记录不存在")
+    if status in {"已签发", "正式", "已封"}:
+        from services.ledger3 import ledger_report
+        report = ledger_report(str(old.get("drum_no") or ""))
+        if not report["green"]:
+            raise ValueError("三账不齐禁出厂签：" + "；".join(report["holes"]))
+        raise ValueError("正式证码只能由放证口 /api/certs/issue 分配，禁单工序绿灯冒充三账轨")
     with connect() as conn:
         conn.execute(
             "UPDATE tan_cert SET status=?, updated_at=? WHERE id=?",
@@ -72,6 +174,19 @@ def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
     if not item:
         raise ValueError("记录不存在")
     return item
+
+
+def seal(drum_no: str) -> dict[str, Any]:
+    """签章终审屏：章面先灭，洞项逐条点名。"""
+    from services.ledger3 import ledger_report
+    report = ledger_report(drum_no)
+    return {
+        "drum_no": report["drum_no"],
+        "green": report["green"],
+        "seal": "green" if report["green"] else "dark",
+        "holes": report["holes"],
+        "ledgers": report["ledgers"],
+    }
 
 
 def search_keyword(kw: str) -> list[dict[str, Any]]:

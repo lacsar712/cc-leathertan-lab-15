@@ -95,3 +95,40 @@ window.LT = {
   }
 };
 LT.wireChrome();
+
+LT.ledgerBook = function (el, data, focus) {
+  if (!el || !data) return;
+  const L = data.ledgers || {};
+  const names = { chrome: "铬滴定账", penetration: "复鞣渗透账", moisture: "烘干含水账" };
+  const cells = ["chrome", "penetration", "moisture"].map((k) => {
+    const b = L[k] || {};
+    const cls = b.ok ? "green" : "red";
+    const star = focus === k ? " · 本席" : "";
+    return `<div class="ledger-cell ${cls}"><h3>${names[k]}${star}</h3>` +
+      `<div class="val">${b.ok ? "齐" : "有洞"} · 值=${b.value ?? "空"}</div></div>`;
+  }).join("");
+  const holes = (data.holes || []).length
+    ? `<ul class="holes-list">${data.holes.map((h) => `<li>${h}</li>`).join("")}</ul>`
+    : '<p class="chip ok">三账齐套</p>';
+  el.innerHTML = `<div class="chip ${data.green ? "ok" : "red"}">章面：${data.green ? "绿" : "灭"}${data.cert_code ? " · 证码 " + data.cert_code : ""}</div>` +
+    `<div class="ledger-book">${cells}</div>${holes}`;
+};
+
+LT.appendixView = function (el, data) {
+  if (!el || !data) return;
+  LT.ledgerBook(el, data);
+  const badge = data.external_release
+    ? `<p class="chip ok">客商占验 · 可外发 · 正式证码 ${data.cert_code}</p>`
+    : `<p class="chip red">客商占验 · 禁外发 · ${data.cert_code ? "证码 " + data.cert_code : "无正式证码"}</p>`;
+  el.innerHTML += badge;
+};
+
+LT.archiveBox = function (el, data) {
+  if (!el || !data) return;
+  const items = data.items || [];
+  if (!items.length) { el.innerHTML = '<p class="muted">归档匣为空</p>'; return; }
+  el.innerHTML = items.map((i) =>
+    `<div class="chip page red">只读归档 #${i.id} · ${i.drum_no} · 禁外发</div>` +
+    `<ul class="holes-list">${String(i.holes || "").split("；").filter(Boolean).map((h) => `<li>${h}</li>`).join("")}</ul>`
+  ).join("");
+};

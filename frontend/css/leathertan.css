@@ -32,3 +32,15 @@ body:not(.login-shell){display:grid;grid-template-columns:220px 1fr}
 .side a.active,.side a:hover{background:rgba(143,191,122,.15);color:var(--accent)}
 .brand{display:block;font-weight:700;color:var(--accent);margin-bottom:12px}
 
+.chip.red{border-color:#c0504d;color:#e8a09a;background:#5a2a2a33}
+.chip.page{width:100%;margin:6px 0;text-align:left}
+.ledger-book{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:8px 0}
+.ledger-cell{border:1px solid var(--line);border-radius:10px;padding:10px;background:#00000022}
+.ledger-cell h3{margin:0 0 4px;font-size:14px}
+.ledger-cell .val{font-family:ui-monospace,Consolas,monospace;color:var(--muted)}
+.ledger-cell.green{border-color:var(--accent)}
+.ledger-cell.red{border-color:#c0504d;background:#5a2a2a33}
+.holes-list{margin:6px 0 0;padding-left:18px}
+.holes-list li{color:#e8a09a}
+.archive-note{font-size:12px;color:var(--muted)}
+

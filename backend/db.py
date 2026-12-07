@@ -95,7 +95,23 @@ CREATE TABLE IF NOT EXISTS tan_cert(
   note TEXT,
   actor TEXT,
   created_at TEXT,
-  updated_at TEXT
+  updated_at TEXT,
+  cert_code TEXT
+);
+CREATE TABLE IF NOT EXISTS cert_code_seq(
+  id INTEGER PRIMARY KEY,
+  next_code INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS cert_issue_archive(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  drum_no TEXT NOT NULL,
+  cert_no TEXT,
+  grade REAL,
+  holes TEXT,
+  readonly INTEGER NOT NULL DEFAULT 1,
+  external_release INTEGER NOT NULL DEFAULT 0,
+  actor TEXT,
+  created_at TEXT
 );
 CREATE TABLE IF NOT EXISTS users(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -124,6 +140,12 @@ def connect() -> sqlite3.Connection:
 def ensure_db() -> None:
     with connect() as conn:
         conn.executescript(SCHEMA)
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(tan_cert)").fetchall()}
+        if "cert_code" not in cols:
+            conn.execute("ALTER TABLE tan_cert ADD COLUMN cert_code TEXT")
+        conn.execute(
+            "INSERT OR IGNORE INTO cert_code_seq(id, next_code) VALUES (1, 1)"
+        )
         conn.commit()
 
 

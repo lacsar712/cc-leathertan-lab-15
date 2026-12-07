@@ -55,3 +55,64 @@ def board() -> dict[str, Any]:
     t = triage()
     from services.rules import rules_bundle
     return {"title": '皮革鞣制台', "triage": t, "chain": '生皮点收 → 浸灰脱毛 → 软化浸酸 → 鞣制转鼓 → 中和复鞣 → 染色加脂 → 干燥定型 → 出厂鞣制签', "rules": rules_bundle()}
+
+
+def appendix(drum_no: str) -> dict[str, Any]:
+    """鞣革工序合账附页：三账集合引用 + 同码正式证码。"""
+    from services.ledger3 import window
+    return window(drum_no)
+
+
+def inspect(drum_no: str) -> dict[str, Any]:
+    """客商占验区：与合账附页同源同码，只认正式证码。"""
+    from services.ledger3 import window
+    view = window(drum_no)
+    view["area"] = "客商占验区"
+    return view
+
+
+def archive(drum_no: str) -> dict[str, Any]:
+    """有洞放证只读归档匣。"""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM cert_issue_archive WHERE drum_no=? ORDER BY id DESC", (drum_no or "",)
+        ).fetchall()
+    items = []
+    for r in rows:
+        d = dict(r)
+        d["readonly"] = bool(d.get("readonly"))
+        d["external_release"] = bool(d.get("external_release"))
+        items.append(d)
+    return {"drum_no": drum_no, "items": items}
+
+
+def hides_board() -> dict[str, Any]:
+    """收皮台完工徽：三账不齐禁刷假完工徽。"""
+    from services.ledger3 import ledger_report
+    with connect() as conn:
+        hides = conn.execute("SELECT * FROM raw_hide ORDER BY id DESC").fetchall()
+        drums = conn.execute(
+            "SELECT drum_no, hide_lot FROM tan_drum ORDER BY id DESC"
+        ).fetchall()
+    lot_to_drum: dict[str, str] = {}
+    for d in drums:
+        lot_to_drum.setdefault(str(d["hide_lot"]), str(d["drum_no"]))
+    items = []
+    for h in hides:
+        row = dict(h)
+        drum_no = lot_to_drum.get(str(row.get("hide_lot")))
+        report = ledger_report(drum_no) if drum_no else {
+            "green": False,
+            "holes": ["未找到对应鞣制转鼓/三账引用"],
+            "ledgers": {},
+        }
+        items.append(
+            {
+                "hide_lot": row.get("hide_lot"),
+                "drum_no": drum_no,
+                "complete_badge": bool(report["green"]),
+                "holes": list(report["holes"]),
+            }
+        )
+    return {"items": items}
+

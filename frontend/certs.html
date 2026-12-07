@@ -32,6 +32,20 @@
       </form>
     </section>
     <section class="card">
+      <div class="card-head"><h2>签章终审屏</h2><input id="seal-ref" placeholder="drum_no" style="max-width:220px" /><button type="button" id="btn-seal">终审</button></div>
+      <div id="seal-box" class="muted"></div>
+    </section>
+    <section class="card">
+      <h2>放证 / 客商占验</h2>
+      <div class="row"><label>皮卷<input id="issue-drum" placeholder="drum_no" /></label><label>等级<input id="issue-grade" type="number" value="8" /></label><button type="button" id="btn-issue">放证</button><button type="button" id="btn-inspect">客商占验</button></div>
+      <div id="inspect-box" class="muted"></div>
+    </section>
+    <section class="card">
+      <h2>有洞归档匣（只读）</h2>
+      <div class="row"><label>皮卷<input id="archive-ref" placeholder="drum_no" /></label><button type="button" id="btn-archive">读归档</button></div>
+      <div id="archive-box" class="muted"></div>
+    </section>
+    <section class="card">
       <h2>工序汇总</h2>
       <pre id="summary-box" class="mono"></pre>
     </section>

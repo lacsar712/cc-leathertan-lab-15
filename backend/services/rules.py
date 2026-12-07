@@ -11,6 +11,7 @@ def rule_hides_entry(row: dict[str, Any] | None = None) -> dict[str, Any]:
     """生皮点收入口规则：状态与邻工序对照。"""
     row = row or {}
     status = str(row.get("status") or '草稿')
+    title = '生皮点收'
     return {
         "step": 1,
         "slug": 'hides',
@@ -35,6 +36,7 @@ def rule_limes_entry(row: dict[str, Any] | None = None) -> dict[str, Any]:
     """浸灰脱毛入口规则：状态与邻工序对照。"""
     row = row or {}
     status = str(row.get("status") or '试灰')
+    title = '浸灰脱毛'
     return {
         "step": 2,
         "slug": 'limes',
@@ -59,6 +61,7 @@ def rule_pickles_entry(row: dict[str, Any] | None = None) -> dict[str, Any]:
     """软化浸酸入口规则：状态与邻工序对照。"""
     row = row or {}
     status = str(row.get("status") or '试酸')
+    title = '软化浸酸'
     return {
         "step": 3,
         "slug": 'pickles',
@@ -83,6 +86,7 @@ def rule_drums_entry(row: dict[str, Any] | None = None) -> dict[str, Any]:
     """鞣制转鼓入口规则：状态与邻工序对照。"""
     row = row or {}
     status = str(row.get("status") or '待开')
+    title = '鞣制转鼓'
     return {
         "step": 4,
         "slug": 'drums',
@@ -107,6 +111,7 @@ def rule_neuts_entry(row: dict[str, Any] | None = None) -> dict[str, Any]:
     """中和复鞣入口规则：状态与邻工序对照。"""
     row = row or {}
     status = str(row.get("status") or '进行中')
+    title = '中和复鞣'
     return {
         "step": 5,
         "slug": 'neuts',
@@ -131,6 +136,7 @@ def rule_dyes_entry(row: dict[str, Any] | None = None) -> dict[str, Any]:
     """染色加脂入口规则：状态与邻工序对照。"""
     row = row or {}
     status = str(row.get("status") or '待染')
+    title = '染色加脂'
     return {
         "step": 6,
         "slug": 'dyes',
@@ -155,6 +161,7 @@ def rule_dries_entry(row: dict[str, Any] | None = None) -> dict[str, Any]:
     """干燥定型入口规则：状态与邻工序对照。"""
     row = row or {}
     status = str(row.get("status") or '未干')
+    title = '干燥定型'
     return {
         "step": 7,
         "slug": 'dries',
@@ -179,6 +186,7 @@ def rule_certs_entry(row: dict[str, Any] | None = None) -> dict[str, Any]:
     """出厂鞣制签入口规则：状态与邻工序对照。"""
     row = row or {}
     status = str(row.get("status") or '草稿')
+    title = '出厂鞣制签'
     return {
         "step": 8,
         "slug": 'certs',

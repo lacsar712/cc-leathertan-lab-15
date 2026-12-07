@@ -128,6 +128,64 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
         except PermissionError:
             return json_bytes({"error": "未登录"}, 401) + (None, None, None)
         return json_bytes(gate.board()) + (None, None, None)
+    if method == "GET" and path in (
+        "/api/gate/seal", "/api/gate/appendix", "/api/gate/inspect", "/api/gate/archive", "/api/gate/hides_board"
+    ):
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        ref = req.query.get("drum_no") or req.query.get("ref") or ""
+        if path == "/api/gate/seal":
+            from services.certs_svc import seal
+            return json_bytes(seal(ref)) + (None, None, None)
+        if path == "/api/gate/appendix":
+            return json_bytes(gate.appendix(ref)) + (None, None, None)
+        if path == "/api/gate/inspect":
+            return json_bytes(gate.inspect(ref)) + (None, None, None)
+        if path == "/api/gate/archive":
+            return json_bytes(gate.archive(ref)) + (None, None, None)
+        return json_bytes(gate.hides_board()) + (None, None, None)
+
+    if method == "POST" and path == "/api/certs/issue":
+        try:
+            u = require_write(req)
+        except PermissionError as e:
+            return json_bytes({"error": str(e)}, 403) + (None, None, None)
+        from services import certs_svc
+        body = body or {}
+        try:
+            item = certs_svc.release(
+                str(body.get("drum_no") or ""), body.get("grade"), str(body.get("cert_no") or ""), u["username"]
+            )
+        except certs_svc._Conflict as e:
+            return json_bytes({"error": str(e), "code": 409}, 409) + (None, None, None)
+        except certs_svc._Holed as e:
+            certs_svc.archive_holed(str(body.get("drum_no") or ""), body.get("grade"), e.holes, u["username"])
+            return json_bytes({"error": "三账有洞，放证回撤", "holes": e.holes}, 400) + (None, None, None)
+        except ValueError as e:
+            return json_bytes({"error": str(e)}, 400) + (None, None, None)
+        return json_bytes({"item": item}) + (None, None, None)
+    if method == "GET" and path.endswith("/ledger"):
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        parts = path.strip("/").split("/")
+        slug = parts[1] if len(parts) > 1 else ""
+        mod = {"drums": "drums_svc", "neuts": "neuts_svc", "dries": "dries_svc"}.get(slug)
+        if not mod:
+            return json_bytes({"error": "未知册页"}, 404) + (None, None, None)
+        from importlib import import_module as _im
+        svc = _im(f"services.{mod}")
+        return json_bytes(svc.ledger_view(req.query.get("drum_no") or "")) + (None, None, None)
+    if method == "GET" and path.endswith("/appendix"):
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services.ledger3 import window
+        return json_bytes(window(req.query.get("drum_no") or "")) + (None, None, None)
 
     from services import API_MAP
     for slug, modname in API_MAP.items():
